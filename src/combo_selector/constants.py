@@ -408,7 +408,7 @@ COLOR_CONFIG_TABLE_FEASIBILITY = {
         "Low": "#1a7a2e", "Moderate": "#f5a623", "High": "#d94f3d", "NC": "#888888"
     },
     6: {
-        "Insufficient ": "#d94f3d", "Cautionary": "#f5a623",
+        "Insufficient": "#d94f3d", "Cautionary": "#f5a623",
         "Acceptable": "#6abf4b", "Suitable": "#1a7a2e"
     },
 }

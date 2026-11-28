@@ -629,6 +629,10 @@ class ResultsBuilder:
         """Set performance penalty."""
         self.penalty_is_on = penalty == 'On'
 
+    def set_use_criteria(self,criteria):
+        """Set performance penalty."""
+        self.use_criteria = criteria
+
     def set_orthogonality_threshold_penalty(self,threshold):
         """Set orthogonality threshold penalty."""
         self.orthogonality_threshold_penalty = threshold
@@ -725,14 +729,16 @@ class ResultsBuilder:
                 "Provide at least three condition columns."
             )
 
-        if peak_capacity_available:
+        # ['orthogonality', 'elution_domain', 'peak_capacity']
+
+        if peak_capacity_available and ('peak_capacity' in self.use_criteria):
             percentile = self.peak_capacity_threshold_penalty
             utility_components.append(df['Peak Capacity Utility'])
             p_p = df['Peak Capacity Utility'].apply(lambda x: min(1, (N-x) / (percentile*(N-1))))
             df['p_p'] = p_p
             penality_compenents.append(p_p)
 
-        if elution_data_available:
+        if elution_data_available and ('elution_domain' in self.use_criteria):
             utility_components.append(df['Elution Domain Utility'])
             p_d = df['Elution Domain Utility'].apply(lambda x: min(1, x / self.elution_threshold_penalty))
             df['p_d'] = p_d
