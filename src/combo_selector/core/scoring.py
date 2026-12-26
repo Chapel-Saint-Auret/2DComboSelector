@@ -156,16 +156,7 @@ class Scoring:
     # ------------------------------------------------------------------
 
     def compute_custom_orthogonality_score(self) -> None:
-        """Compute a custom orthogonality score as the mean of selected metrics.
-
-        Args:
-            metric_list (list): A list of metric keys (UI format, e.g., ['Convex hull relative area', 'Pearson Correlation'])
-                               used to compute the orthogonality score.
-
-        Side Effects:
-            Updates computed_score and orthogonality_value in orthogonality_score
-            and table_data for each set.
-        """
+        """Aggregate checked metrics and rank higher scores first."""
         metric_list = self.score_computed_method_info['metric_list']
         aggregation_method = self.score_computed_method_info['aggregation_method']
 
@@ -181,7 +172,7 @@ class Scoring:
             self.orthogonality_result_df['Computed Orthogonality Score'] = 0.0
 
 
-        self.orthogonality_result_df['Computed Orthogonality Rank'] = self.orthogonality_result_df['Computed Orthogonality Score'].rank(ascending=True, method='average')
+        self.orthogonality_result_df['Computed Orthogonality Rank'] = self.orthogonality_result_df['Computed Orthogonality Score'].rank(ascending=False, method='average')
 
 
     def compute_suggested_score(self) -> None:

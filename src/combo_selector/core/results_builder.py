@@ -655,21 +655,7 @@ class ResultsBuilder:
         self.apply_multi_column_filter()
 
     def compute_final_rank(self):
-        """Compute the suggested rank for each combination.
-
-        Combines whichever of the three scoring components are available -
-        Orthogonality (O), Peak Capacity (P) and Elution Domain (D) - into:
-          - 'Final Rank': average of the available *_Rank columns, re-ranked
-            (kept as-is when Orthogonality is the only component available).
-          - 'Final Consensus Rank': average of the available *_Utility columns
-            (S_raw), optionally penalized when elution data is available.
-
-        Side Effects:
-            - Adds 'Final Rank' to self.orthogonality_result_df.
-            - Adds 'S_raw', 'Final Consensus Score' and 'Final Consensus Rank'
-              to self.orthogonality_result_df.
-            - When the elution-domain penalty is applied, also adds 'p_o'/'p_d'.
-        """
+        """Rank available criteria and score the selected utilities with optional penalties."""
         df = self.orthogonality_result_df
 
         if 'Orthogonality Rank' not in df.columns:
@@ -684,7 +670,8 @@ class ResultsBuilder:
             rank_O = df['Orthogonality Rank']
             util_O = df['Orthogonality Utility']
         else:
-            rank_O = util_O = df['Computed Orthogonality Rank']
+            rank_O = df['Computed Orthogonality Rank']
+            util_O = df['Computed Orthogonality Score']
 
         peak_capacity_available = self.peak_capacity_status == "peak_capacity_loaded"
         elution_data_available = self.elution_data_status == "elution_data_loaded"
@@ -706,51 +693,34 @@ class ResultsBuilder:
             df['Final Rank'] = rank_components[0]
 
         # ------------------------------------------------------------------
-        # Final Consensus Rank: average of the available *_Utility columns
-        # (S_raw), optionally penalized when elution data is available.
-        #
-        #   P_O = min(1, U_O / orthogonality_threshold_penalty)
-        #   P_D = min(1, U_D / elution_threshold_penalty)
-        #   S_final = S_raw * P_O * P_D   (only when elution data is loaded
-        #                                   AND penalty_is_on)
-        # ------------------------------------------------------------------
-
-        # orthogonality penality
-        p_o = util_O.apply(lambda x: min(1, x / self.orthogonality_threshold_penalty))
-        df['p_o'] = p_o
-
-        # overal penality
-        penality_compenents = [p_o]
-        utility_components = [util_O]
-        N = self.nb_combination
-        if N <= 1:
+        count = self.nb_combination
+        if count <= 1:
             raise ValueError(
                 "Final ranking requires at least two candidate combinations. "
                 "Provide at least three condition columns."
             )
 
-        # ['orthogonality', 'elution_domain', 'peak_capacity']
+        def penalty_factor(values, threshold):
+            if not self.penalty_is_on or threshold == 0:
+                return 1.0
+            return (values / threshold).clip(upper=1.0)
 
-        if peak_capacity_available and ('peak_capacity' in self.use_criteria):
-            percentile = self.peak_capacity_threshold_penalty
-            utility_components.append(df['Peak Capacity Utility'])
-            p_p = df['Peak Capacity Utility'].apply(lambda x: min(1, (N-x) / (percentile*(N-1))))
-            df['p_p'] = p_p
-            penality_compenents.append(p_p)
+        utilities = [util_O]
+        df['p_o'] = penalty_factor(util_O, self.orthogonality_threshold_penalty)
+        # Clear factors from the previous selection before recomputing.
+        df['p_d'] = 1.0
+        df['p_p'] = 1.0
+        if peak_capacity_available and 'peak_capacity' in self.use_criteria:
+            utilities.append(df['Peak Capacity Utility'])
+            percentile = (count - df['Peak Capacity Rank']) / (count - 1)
+            df['p_p'] = penalty_factor(percentile, self.peak_capacity_threshold_penalty)
 
-        if elution_data_available and ('elution_domain' in self.use_criteria):
-            utility_components.append(df['Elution Domain Utility'])
-            p_d = df['Elution Domain Utility'].apply(lambda x: min(1, x / self.elution_threshold_penalty))
-            df['p_d'] = p_d
-            penality_compenents.append(p_d)
+        if elution_data_available and 'elution_domain' in self.use_criteria:
+            utilities.append(df['Elution Domain Utility'])
+            df['p_d'] = penalty_factor(df['Elution Domain Utility'], self.elution_threshold_penalty)
 
-        s_raw = pd.concat(utility_components, axis=1).mean(axis=1)
-        penality = pd.concat(penality_compenents, axis=1).product(axis=1)
-
-        if self.penalty_is_on:
-            s_final = s_raw * penality
-        else:
-            s_final = s_raw
+        s_raw = pd.concat(utilities, axis=1).mean(axis=1)
+        s_final = s_raw * df[['p_o', 'p_d', 'p_p']].prod(axis=1)
 
         df['S_raw'] = s_raw
         df['Final Consensus Score'] = s_final
@@ -816,18 +786,6 @@ class ResultsBuilder:
             else:
                 return ''
 
-        def set_penality_flag(ortho,elution):
-            """Return the penalty-threshold message for a result row."""
-            if ortho < 0.7 and elution < 0.30:
-                return "Below penalty threshold: O + D"
-            elif ortho<0.7:
-                return "Below penalty threshold: O"
-            elif elution<0.3:
-                return "Below penalty threshold: D"
-            else:
-                return ''
-
-
         score_used = self.score_computed_method_info['score_used']
 
         if score_used == 'Default':
@@ -887,38 +845,20 @@ class ResultsBuilder:
         else:
             low_orthogonality_agreement = ''
 
-        if 'Elution Domain Utility' in self.orthogonality_result_df.columns and 'Orthogonality Utility' in self.orthogonality_result_df.columns:
-            if score_used == 'Default':
-                orthogonality_utility = pd.to_numeric(
-                    self.orthogonality_result_df['Orthogonality Utility'],
-                    errors='coerce',
-                )
-                elution_utility = pd.to_numeric(
-                    self.orthogonality_result_df['Elution Domain Utility'],
-                    errors='coerce',
-                )
-                penality_flag = pd.Series('', index=self.orthogonality_result_df.index, dtype=object)
-                valid_penalty_rows = orthogonality_utility.notna() & elution_utility.notna()
-                penality_flag.loc[valid_penalty_rows] = self.orthogonality_result_df.loc[
-                    valid_penalty_rows,
-                    ['Orthogonality Utility', 'Elution Domain Utility'],
-                ].apply(
-                    lambda x: set_penality_flag(
-                        float(x['Orthogonality Utility']),
-                        float(x['Elution Domain Utility']),
-                    ),
-                    axis=1,
-                )
-            else:
-                penality_flag = ''
-        else:
-            penality_flag = ''
+        # Report only penalties actually applied to this score.
+        results = self.orthogonality_result_df
+        penalty_flag = pd.Series('', index=results.index, dtype=object)
+        for column, label in [('p_o', 'O'), ('p_d', 'D'), ('p_p', 'P')]:
+            if column in results:
+                affected = results[column] < 1
+                penalty_flag.loc[affected] += ' + ' + label
+        penalty_flag = penalty_flag.str.replace(r'^ \+ ', 'Below penalty threshold: ', regex=True)
 
         self.orthogonality_result_df["Criterion Highlight"] =(orthogonality_consensus_ranking + ' ' +
                                                              elution_composition_space_area_ranking + ' ' +
                                                              hypothetical_2d_peak_capacity_ranking + ' ' +
                                                              low_orthogonality_agreement +
-                                                             penality_flag)
+                                                             penalty_flag)
 
         self.orthogonality_result_df["Criterion Highlight"] = (self.orthogonality_result_df["Criterion Highlight"]
                                                               .apply(lambda x: x.strip() if x.strip() else '---'))
