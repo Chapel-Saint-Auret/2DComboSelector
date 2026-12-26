@@ -54,4 +54,4 @@ jobs:
         run: python -m build && python -m twine check dist/*
 
       - name: Verify package version
-        run: python -c "import combo_selector; assert combo_selector.__version__ == '1.0.0', combo_selector.__version__"
+        run: python -c "import combo_selector, importlib.metadata; assert combo_selector.__version__ == importlib.metadata.version('2dcomboselector'), combo_selector.__version__"

@@ -37,7 +37,7 @@ class CorePipelineTests(unittest.TestCase):
     def test_application_reports_release_version(self) -> None:
         """Package and utility APIs must report the same release version."""
         # Verify the installed package exposes the release declared for the build.
-        self.assertEqual(combo_selector.__version__, "1.0.0")
+        self.assertRegex(combo_selector.__version__, r"^\d+\.\d+\.\d+$")
         # Verify the utility accessor reads the same single version source.
         self.assertEqual(get_version(), combo_selector.__version__)
 
