@@ -382,20 +382,6 @@ class ResultsPage(QFrame):
         self.on_off_button = FlatRadioGroupedButton(title='',
                                                       items=["On", "Off"])
 
-        # self._grouping_panel.setFixedWidth(200)
-        # self._grouping_panel.buttonClicked.connect(self._on_grouping_toggled)
-
-        self.threshold_widget = QWidget()
-        # self.threshold_widget.setStyleSheet("""
-        #         background-color: red;
-        #         border-radius: 12px;
-        #         """)
-
-        size_policy = self.threshold_widget.sizePolicy()
-        # size_policy.setRetainSizeWhenHidden(True)
-        # self.threshold_widget.setSizePolicy(size_policy)
-        form_layout = QFormLayout(self.threshold_widget)
-
         self.orthogonality_threshold = QDoubleSpinBox()
         self.orthogonality_threshold.setFixedWidth(73)
         self.orthogonality_threshold.setValue(0.50)
@@ -410,10 +396,6 @@ class ResultsPage(QFrame):
         self.peak_capacity_threshold.setFixedWidth(73)
         self.peak_capacity_threshold.setValue(0.25)
         self.peak_capacity_threshold.setRange(0,1)
-
-        # form_layout.addRow("Orthogonality threshold", self.orthogonality_threshold)
-        # form_layout.addRow("Elution Domain threshold", self.elution_domain_threshold)
-        # form_layout.addRow("Peak Capacity percentile", self.peak_capacity_threshold)
 
         text = (
             '<p style=\"line-height: 40%;\"> Prevent poor performance </p>'
@@ -464,7 +446,7 @@ class ResultsPage(QFrame):
         SectionHelpButton.for_group(
             orthogonality_score_group,
             title="Final Orthogonality assessment",
-            markdown_path="markdown/final_assessment.md",  # intentionally missing
+            markdown_path="markdown/orthogonality_assessment.md",  # intentionally missing
         )
 
         orthogonality_score_layout = QVBoxLayout()
@@ -477,13 +459,13 @@ class ResultsPage(QFrame):
 
 
         self.orthogonality_assement_mode_button = FlatRadioGroupedButton(title='',
-                                                    items=["Default ", "Custom"])
+                                                    items=["Default", "Custom"])
 
         text = (
             '<p style=\"line-height: 40%;\"> <strong>Default:</strong> Uses the rank based consensus approach (Borda) with 12</p>'
             '<p style=\"line-height: 40%;\">orhtogonality metrics grouped into complementary features.</p>' \
             '<p style=\"line-height: 40%;\"><strong>Custom:</strong> Select the orthogonality metrics and aggregation method</p>' \
-            '<p>(mean, median or ranked-based) for the evaluation.</p>')
+            '<p>(mean, median) for the evaluation.</p>')
 
         info_panel = InfoPanel(text)
 
@@ -530,7 +512,7 @@ class ResultsPage(QFrame):
         SectionHelpButton.for_group(
             final_consensus_score_group,
             title="Final Orthogonality assessment",
-            markdown_path="markdown/final_assessment.md",  # intentionally missing
+            markdown_path="markdown/include_in_consensus_score.md",  # intentionally missing
         )
 
         final_consensus_score_layout = QVBoxLayout()
@@ -538,12 +520,12 @@ class ResultsPage(QFrame):
 
         self.compute_score_btn = QPushButton("Compute Score")
 
-        include_in_score_label = QLabel("Inclune in final score:")
+        include_in_score_label = QLabel("Include in final score:")
 
 
         text = (
-            '<p style=\"line-height: 40%;\"> Combine the selected analytical criteria, after transformation to a</p>'
-            '<p>common 0-1 utility scale, to rank 2D combinations.</p>')
+            '<p style=\"line-height: 40%;\"> Combine the selected analytical criteria into a final consensus score,</p>'
+            '<p>after normalizing the using a 0-1 transformation.</p>')
 
         info_panel = InfoPanel(text)
 
@@ -551,7 +533,8 @@ class ResultsPage(QFrame):
         # self.use_orthogonality.setDisabled(True)
         self.use_orthogonality.setObjectName('orthogonality')
         self.use_orthogonality.setChecked(True)
-        self.use_elution_doamin = QRadioButton("Elution Doamin")
+        self.use_orthogonality.setDisabled(True)
+        self.use_elution_doamin = QRadioButton("Elution Domain")
         self.use_elution_doamin.setChecked(True)
         self.use_elution_doamin.setObjectName('elution_domain')
         self.use_peak_capacity = QRadioButton("Peak Capacity")
@@ -573,10 +556,10 @@ class ResultsPage(QFrame):
 
 
         self.use_in_score_group = QButtonGroup()
-        self.use_in_score_group.addButton(self.use_orthogonality)
+        self.use_in_score_group.setExclusive(False)
+        # self.use_in_score_group.addButton(self.use_orthogonality)
         self.use_in_score_group.addButton(self.use_elution_doamin)
         self.use_in_score_group.addButton(self.use_peak_capacity)
-        self.use_in_score_group.setExclusive(False)
 
         final_consensus_score_layout.addWidget(include_in_score_label)
         final_consensus_score_layout.addWidget(frame)
@@ -1008,7 +991,7 @@ class ResultsPage(QFrame):
                 padding: 0px;
                 margin-top: -8px;
             }}
-            QLabel {{
+            QGroupBox > QLabel {{
                 background-color: transparent;
                 color: #2C3E50;
                 font-family: "Segoe UI";
@@ -1335,11 +1318,6 @@ class ResultsPage(QFrame):
 
         penalty = self.on_off_button.currentText()
         show_threshold = penalty == 'On'
-
-        group_box = self.threshold_widget.parentWidget()
-        group_box.setUpdatesEnabled(False)
-        self.threshold_widget.setVisible(show_threshold)
-        group_box.setUpdatesEnabled(True)
 
         self.model.set_performance_penalty(penalty)
 

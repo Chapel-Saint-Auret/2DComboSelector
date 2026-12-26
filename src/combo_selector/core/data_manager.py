@@ -90,7 +90,7 @@ class DataManager:
         self.nb_combination = 0
         self.nb_condition = 0
         self.penalty_is_on = 'On'
-        self.use_criteria = "Peak Capacity "
+        self.use_criteria = ['elution_domain', 'peak_capacity']
         self.orthogonality_threshold_penalty = 0.5
         self.elution_threshold_penalty = 0.20
         self.peak_capacity_threshold_penalty = 0.25

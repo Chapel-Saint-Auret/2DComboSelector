@@ -1,6 +1,4 @@
 ## Minimum Performance Penalty 
 
-Applies a progressive penalty to the final consensus score when Orthogonality Utility or Elution Domain Utility fell below their predefined thresholds, or when the peak capacity rank fell below the predefined rank percentile.
-
-This prevents strong performance on other criteria from fully compensating for critically poor performance in these dimensions.
-
+Applies a progressive penalty when one of the selected criteria falls below its minimum threshold.
+This limits compensation between highly unbalanced criteria (e.g. high perfomance in one criterion and poor performance in another).
