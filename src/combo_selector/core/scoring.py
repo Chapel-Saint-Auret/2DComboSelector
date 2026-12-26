@@ -107,9 +107,9 @@ class Scoring:
         self.orthogonality_metric_df.columns = metric_list
         self.orthogonality_metric_corr_matrix_df = self.orthogonality_metric_df
 
-        # rank each metric result across the combination
+        # Ignore floating-point noise in ties while preserving the original metric values.
         self.orthogonality_metric_ranking_corr_matrix_df = self.orthogonality_metric_ranking_df = \
-            self.orthogonality_metric_df.rank(ascending=False, method='average')
+            self.orthogonality_metric_df.round(14).rank(ascending=False, method='average')
 
         def force_scale(col):
             """Rescale a rank column to the range [1, nb_combination].
@@ -149,7 +149,7 @@ class Scoring:
         Side Effects:
             - Updates ``self.orthogonality_metric_ranking_df``.
         """
-        self.orthogonality_metric_ranking_df = self.orthogonality_metric_df.rank(ascending=False, method='average')
+        self.orthogonality_metric_ranking_df = self.orthogonality_metric_df.round(14).rank(ascending=False, method='average')
 
     # ------------------------------------------------------------------
     # Custom / suggested score

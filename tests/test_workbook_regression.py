@@ -239,6 +239,15 @@ class WorkbookRegressionTests(unittest.TestCase):
         )
         self.assertEqual(combinations["Elution Domain"].tolist(), [22, 24, 27, 27, 30, 33])
         self.assertEqual(results["Final Rank"].tolist(), [6.0, 4.0, 3.0, 5.0, 2.0, 1.0])
+        # These three hulls have identical area. Qhull may differ by a few
+        # floating-point units across platforms, but all must share a midrank.
+        hull = "Convex hull relative area"
+        tied_rows = [0, 4, 5]
+        for area in model.orthogonality_metric_df.loc[tied_rows, hull]:
+            self.assertAlmostEqual(area, 0.46875, places=14)
+        hull_ranks = model.orthogonality_metric_ranking_df.loc[tied_rows, hull]
+        self.assertEqual(hull_ranks.nunique(), 1)
+
         # At a 25% cutoff, the bottom two peak percentiles (0 and 0.2)
         # receive factors 0 and 0.8. The fourth pair has zero orthogonality.
         self.assertEqual(results["p_p"].tolist(), [0.0, 0.8, 1.0, 1.0, 1.0, 1.0])
