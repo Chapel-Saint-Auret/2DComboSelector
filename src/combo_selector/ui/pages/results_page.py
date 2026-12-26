@@ -472,8 +472,8 @@ class ResultsPage(QFrame):
         self.use_mean = QRadioButton("Metric Mean")
         self.use_mean.setObjectName('Mean')
         self.use_mean.setChecked(True)
-        self.use_median = QRadioButton("Metric  Median")
-        self.use_median.setObjectName('Mean')
+        self.use_median = QRadioButton("Metric Median")
+        self.use_median.setObjectName('Median')
 
         self.mean_median_button_group = QButtonGroup()
         self.mean_median_button_group.addButton(self.use_mean)
@@ -1331,7 +1331,6 @@ class ResultsPage(QFrame):
 
     def apply_performance_penalty(self):
         """Apply performance penalty."""
-        self.model.compute_final_results()
         self.progress_overlay.setGeometry(self.rect())
         self.progress_overlay.raise_()
         self.progress_overlay.show()
