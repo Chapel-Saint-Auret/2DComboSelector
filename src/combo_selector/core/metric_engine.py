@@ -250,14 +250,6 @@ class MetricEngine:
         """
         pass
 
-    def suggested_om_score_flag(self, flag: bool) -> None:
-        """Set whether to use suggested score or computed score for practical 2D peak capacity computation.
-
-        Args:
-            flag (bool): If True, use suggested_score; if False, use computed_score.
-        """
-        self.use_suggested_score = flag
-
     def update_metrics(self, dict_key: str, metric_name: str, value, table_row_index: int = -1) -> None:
         """Update orthogonality score and table data for a given metric.
 

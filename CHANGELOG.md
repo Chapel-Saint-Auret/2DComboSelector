@@ -6,9 +6,13 @@ All notable changes to this project will be documented in this file.
 
 No changes yet.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-26
+
+First stable release of 2DComboSelector for comparing two-dimensional chromatographic separations from one-dimensional retention data.
 
 ### Added
+- Default rank-based orthogonality assessment and custom mean or median aggregation of selected metrics.
+- Consensus scoring with optional elution domain and peak capacity criteria and configurable performance penalties.
 - Core regression coverage for workbook parsing, normalization, pairing, ranking, and export flows.
 - Checked-in workbook fixtures for valid, retention-only, malformed, duplicate-header, and ranking-focused release scenarios.
 - Headless export regression tests for Excel table export and PNG figure export.

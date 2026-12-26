@@ -1,4 +1,4 @@
-## Criterion Highlight
+## Flag
 
 Indicates whether a combination belongs to the Top 1%, Top 5%, or Top 10% or Bottom 30% for one or more ranking criteria, or whether a combination shows a low metric group agreement indicator (i.e. < 0.80).
 

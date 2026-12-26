@@ -107,9 +107,9 @@ class Scoring:
         self.orthogonality_metric_df.columns = metric_list
         self.orthogonality_metric_corr_matrix_df = self.orthogonality_metric_df
 
-        # rank each metric result across the combination
+        # Ignore floating-point noise in ties while preserving the original metric values.
         self.orthogonality_metric_ranking_corr_matrix_df = self.orthogonality_metric_ranking_df = \
-            self.orthogonality_metric_df.rank(ascending=False, method='average')
+            self.orthogonality_metric_df.round(14).rank(ascending=False, method='average')
 
         def force_scale(col):
             """Rescale a rank column to the range [1, nb_combination].
@@ -149,23 +149,14 @@ class Scoring:
         Side Effects:
             - Updates ``self.orthogonality_metric_ranking_df``.
         """
-        self.orthogonality_metric_ranking_df = self.orthogonality_metric_df.rank(ascending=False, method='average')
+        self.orthogonality_metric_ranking_df = self.orthogonality_metric_df.round(14).rank(ascending=False, method='average')
 
     # ------------------------------------------------------------------
     # Custom / suggested score
     # ------------------------------------------------------------------
 
     def compute_custom_orthogonality_score(self) -> None:
-        """Compute a custom orthogonality score as the mean of selected metrics.
-
-        Args:
-            metric_list (list): A list of metric keys (UI format, e.g., ['Convex hull relative area', 'Pearson Correlation'])
-                               used to compute the orthogonality score.
-
-        Side Effects:
-            Updates computed_score and orthogonality_value in orthogonality_score
-            and table_data for each set.
-        """
+        """Aggregate checked metrics and rank higher scores first."""
         metric_list = self.score_computed_method_info['metric_list']
         aggregation_method = self.score_computed_method_info['aggregation_method']
 
@@ -181,7 +172,7 @@ class Scoring:
             self.orthogonality_result_df['Computed Orthogonality Score'] = 0.0
 
 
-        self.orthogonality_result_df['Computed Orthogonality Rank'] = self.orthogonality_result_df['Computed Orthogonality Score'].rank(ascending=True, method='average')
+        self.orthogonality_result_df['Computed Orthogonality Rank'] = self.orthogonality_result_df['Computed Orthogonality Score'].rank(ascending=False, method='average')
 
 
     def compute_suggested_score(self) -> None:

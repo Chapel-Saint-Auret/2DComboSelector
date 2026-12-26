@@ -239,15 +239,21 @@ class WorkbookRegressionTests(unittest.TestCase):
         )
         self.assertEqual(combinations["Elution Domain"].tolist(), [22, 24, 27, 27, 30, 33])
         self.assertEqual(results["Final Rank"].tolist(), [6.0, 4.0, 3.0, 5.0, 2.0, 1.0])
-        # Lock the stable consensus ranks produced by the combined penalties.
-        # The third and fifth combinations are numerically close enough for
-        # supported numerical-library versions to exchange ranks 3 and 4.
-        consensus_ranks = results["Final Consensus Rank"].tolist()
+        # These three hulls have identical area. Qhull may differ by a few
+        # floating-point units across platforms, but all must share a midrank.
+        hull = "Convex hull relative area"
+        tied_rows = [0, 4, 5]
+        for area in model.orthogonality_metric_df.loc[tied_rows, hull]:
+            self.assertAlmostEqual(area, 0.46875, places=14)
+        hull_ranks = model.orthogonality_metric_ranking_df.loc[tied_rows, hull]
+        self.assertEqual(hull_ranks.nunique(), 1)
+
+        # At a 25% cutoff, the bottom two peak percentiles (0 and 0.2)
+        # receive factors 0 and 0.8. The fourth pair has zero orthogonality.
+        self.assertEqual(results["p_p"].tolist(), [0.0, 0.8, 1.0, 1.0, 1.0, 1.0])
         self.assertEqual(
-            [consensus_ranks[index] for index in (0, 1, 3, 5)],
-            [5.0, 2.0, 6.0, 1.0],
+            results["Final Consensus Rank"].tolist(), [5.5, 3.0, 2.0, 5.5, 4.0, 1.0]
         )
-        self.assertSetEqual({consensus_ranks[2], consensus_ranks[4]}, {3.0, 4.0})
 
         # Extract and verify the three best combinations under the final rank.
         top_three = results.sort_values("Final Rank")["2D Combination"].head(3).tolist()

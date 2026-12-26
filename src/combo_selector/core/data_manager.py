@@ -89,8 +89,8 @@ class DataManager:
         self.nan_policy_option2_threshold = 50
         self.nb_combination = 0
         self.nb_condition = 0
-        self.use_suggested_score = True
-        self.penalty_is_on = 'On'
+        self.penalty_is_on = True
+        self.use_criteria = ['elution_domain', 'peak_capacity']
         self.orthogonality_threshold_penalty = 0.5
         self.elution_threshold_penalty = 0.20
         self.peak_capacity_threshold_penalty = 0.25

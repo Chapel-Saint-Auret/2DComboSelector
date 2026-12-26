@@ -8,7 +8,7 @@ This module provides the ResultsPage class which handles:
 - Custom filtering of results by combination type
 - Progress tracking with circular progress bar overlay
 """
-
+import sys
 import logging
 
 import pandas as pd
@@ -33,12 +33,13 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedLayout,
     QVBoxLayout,
-    QWidget,
+    QWidget, QGridLayout,
 )
 from combo_selector import edition
 from combo_selector.ui.config.table_color_config import COLOR_CONFIG_TABLE_FEASIBILITY, COLOR_CONFIG_FINAL_EVALUATION
 from combo_selector.core.workers import UpdateTableResultsWorker
 from combo_selector.ui.widgets.visualization_option_panel import VisualizationOptionsPanel,PlotState
+from combo_selector.ui.widgets.info_panel import InfoPanel
 from combo_selector.ui.widgets.flat_radio_grouped_button import FlatRadioGroupedButton
 from combo_selector.ui.widgets.checkable_tree_list import CheckableTreeList
 from combo_selector.ui.widgets.section_help_button import SectionHelpButton
@@ -168,7 +169,7 @@ class ResultsPage(QFrame):
         self.base_layout.addLayout(self.stack)
 
         self.progress_overlay.setGeometry(self.stack.geometry())
-        self.progress_overlay.raise_()
+        # self.progress_overlay.raise_()
 
         # Timer for animating progress during intensive computations
         self._progress_animation_timer = QTimer(self)
@@ -184,11 +185,12 @@ class ResultsPage(QFrame):
         # self.compatibility_filter_dialog.filter_regexp_changed.connect(self.filter_table)
         # self.final_recommendation_filter_dialog.filter_regexp_changed.connect(self.filter_table)
         # self.select_ranking_type.currentTextChanged.connect(self.set_ranking_argument)
-        self.radio_button_group.buttonClicked.connect(
+        self.orthogonality_assement_mode_button.buttonClicked.connect(
             self.set_use_suggested_om_score_flag
         )
         self.compute_score_btn.clicked.connect(self.start_om_computation)
         self.on_off_button.buttonClicked.connect(self.set_performance_penalty)
+        self.use_in_score_group.buttonClicked.connect(self.set_use_criteria)
         self.orthogonality_threshold.editingFinished.connect(lambda: self.model.set_orthogonality_threshold_penalty(self.orthogonality_threshold.value()))
         self.elution_domain_threshold.editingFinished.connect(lambda: self.model.set_elution_threshold_penalty(self.elution_domain_threshold.value()))
         self.peak_capacity_threshold.editingFinished.connect(lambda: self.model.set_peak_capacity_threshold_penalty(self.peak_capacity_threshold.value()))
@@ -300,18 +302,23 @@ class ResultsPage(QFrame):
         input_layout.addWidget(input_title)
         input_layout.addWidget(user_input_scroll_area)
 
-        self.minimum_performance_penalty_group = self._create_performance_penalty_group()
-
         # Create control groups
         orthogonality_score_group = self._create_score_calculation_group()
+
+        final_consensus_score_group = self._create_final_consensus_score_group()
+
+        self.minimum_performance_penalty_group = self._create_performance_penalty_group()
+
         # ranking_selection_group = self._create_ranking_group()
         # vizualation_settings_group = self._create_visualization_settings_group()
         self.vizualation_settings_group = VisualizationOptionsPanel()
         self.vizualation_settings_group.setStyleSheet(self._get_group_stylesheet())
 
-        user_input_frame_layout.addWidget(self.minimum_performance_penalty_group)
-        user_input_frame_layout.addSpacing(15)
         user_input_frame_layout.addWidget(orthogonality_score_group)
+        user_input_frame_layout.addSpacing(15)
+        user_input_frame_layout.addWidget(final_consensus_score_group)
+        user_input_frame_layout.addSpacing(15)
+        user_input_frame_layout.addWidget(self.minimum_performance_penalty_group)
         user_input_frame_layout.addSpacing(15)
         user_input_frame_layout.addWidget(LineWidget("Horizontal"))
         user_input_frame_layout.addSpacing(20)
@@ -355,60 +362,72 @@ class ResultsPage(QFrame):
         performance_penalty_group = QGroupBox("Minimum Performance Penalty ")
         performance_penalty_group.setStyleSheet(self._get_group_stylesheet())
 
+        SectionHelpButton.for_group(
+            performance_penalty_group,
+            title="Performance penalty",
+            markdown_path="markdown/performance_penalty.md",  # intentionally missing
+        )
+
         performance_penalty_layout = QVBoxLayout()
         performance_penalty_layout.setContentsMargins(5, 5, 5, 5)
 
         performance_penalty_title_label = QLabel("Apply minimum performance penalty ")
         performance_penalty_title_label.setObjectName("sub-title")
 
-        performance_penalty_help_btn = SectionHelpButton(
-            title="Performance penalty",
-            markdown_path="markdown/performance_penalty.md",
-            parent=performance_penalty_group,
-        )
-
         performance_penalty_label_layout = QHBoxLayout()
         performance_penalty_label_layout.addWidget(performance_penalty_title_label)
-        performance_penalty_label_layout.addWidget( performance_penalty_help_btn)
         performance_penalty_label_layout.addStretch()
 
         # Grouping panel (Recommendation + Feasibility)
         self.on_off_button = FlatRadioGroupedButton(title='',
                                                       items=["On", "Off"])
 
-        # self._grouping_panel.setFixedWidth(200)
-        # self._grouping_panel.buttonClicked.connect(self._on_grouping_toggled)
-
-        self.threshold_widget = QWidget()
-        size_policy = self.threshold_widget.sizePolicy()
-        size_policy.setRetainSizeWhenHidden(True)
-        self.threshold_widget.setSizePolicy(size_policy)
-        form_layout = QFormLayout(self.threshold_widget)
-
         self.orthogonality_threshold = QDoubleSpinBox()
-        self.orthogonality_threshold.setFixedWidth(100)
+        self.orthogonality_threshold.setFixedWidth(73)
         self.orthogonality_threshold.setValue(0.50)
         self.orthogonality_threshold.setRange(0,1)
 
         self.elution_domain_threshold = QDoubleSpinBox()
-        self.elution_domain_threshold.setFixedWidth(100)
+        self.elution_domain_threshold.setFixedWidth(73)
         self.elution_domain_threshold.setValue(0.20)
         self.elution_domain_threshold.setRange(0,1)
 
         self.peak_capacity_threshold = QDoubleSpinBox()
-        self.peak_capacity_threshold.setFixedWidth(100)
+        self.peak_capacity_threshold.setFixedWidth(73)
         self.peak_capacity_threshold.setValue(0.25)
         self.peak_capacity_threshold.setRange(0,1)
 
-        form_layout.addRow("Orthogonality threshold", self.orthogonality_threshold)
-        form_layout.addRow("Elution Domain threshold", self.elution_domain_threshold)
-        form_layout.addRow("Peak Capacity percentile", self.peak_capacity_threshold)
+        text = (
+            '<p style=\"line-height: 40%;\"> Prevent poor performance </p>'
+            '<p style=\"line-height: 40%;\"> in one criterion from being </p>'
+            '<p style=\"line-height: 40%;\"> fully compensated by high </p>'
+            '<p> perfomance in another.</p>')
+
+        info_panel = InfoPanel(text)
+        info_panel.setFixedWidth(170)
+
+        hlayout = QGridLayout()
+        hlayout.addWidget(QLabel("Orthogonality threshold"), 0, 0)
+        hlayout.addWidget(QLabel("Elution Domain threshold"), 1, 0)
+        hlayout.addWidget(QLabel("Peak Capacity percentile"), 2, 0)
+        hlayout.addWidget(self.orthogonality_threshold, 0, 1,1,1)
+        hlayout.addWidget(self.elution_domain_threshold, 1, 1,1,1)
+        hlayout.addWidget(self.peak_capacity_threshold, 2, 1,1,1)
+        hlayout.addWidget(info_panel,0,2,3,4)
+        hlayout.setColumnStretch(0, 3)
+        hlayout.setColumnStretch(1, 1)
+        hlayout.setSpacing(3)
+
+        # hlayout.setContentsMargins(0, 0, 0, 0)
+        # hlayout.addWidget(self.threshold_widget)
+        # hlayout.setStretchFactor(form_layout,5)
+        # hlayout.addWidget(info_panel)
 
         self.apply_penalty_btn = QPushButton("Apply")
 
         performance_penalty_layout.addLayout(performance_penalty_label_layout)
         performance_penalty_layout.addWidget(self.on_off_button)
-        performance_penalty_layout.addWidget(self.threshold_widget)
+        performance_penalty_layout.addLayout(hlayout)
         performance_penalty_layout.addWidget(self.apply_penalty_btn)
 
         performance_penalty_group.setLayout(performance_penalty_layout)
@@ -421,13 +440,13 @@ class ResultsPage(QFrame):
         Returns:
             QGroupBox: Group box with metric selection and compute button.
         """
-        orthogonality_score_group = QGroupBox("Final Orthogonality Assessment")
+        orthogonality_score_group = QGroupBox("Orthogonality Assessment")
         orthogonality_score_group.setStyleSheet(self._get_group_stylesheet())
 
         SectionHelpButton.for_group(
             orthogonality_score_group,
             title="Final Orthogonality assessment",
-            markdown_path="markdown/final_assessment.md",  # intentionally missing
+            markdown_path="markdown/orthogonality_assessment.md",  # intentionally missing
         )
 
         orthogonality_score_layout = QVBoxLayout()
@@ -435,24 +454,26 @@ class ResultsPage(QFrame):
 
         self.om_list = CheckableTreeList()
         self.om_list.setFixedHeight(175)
-        self.compute_score_btn = QPushButton("Compute Score")
 
-        self.use_suggested_btn = QRadioButton("Default")
-        self.use_suggested_btn.setObjectName('Default')
-        self.use_suggested_btn.setChecked(True)
-        self.use_computed_btn = QRadioButton("Custom")
-        self.use_computed_btn.setObjectName('Custom')
+        choose_criteria_title_label = QLabel("Mode")
 
-        self.radio_button_group = QButtonGroup()
-        self.radio_button_group.addButton(self.use_suggested_btn)
-        self.radio_button_group.addButton(self.use_computed_btn)
-        self.radio_button_group.setExclusive(True)
+
+        self.orthogonality_assement_mode_button = FlatRadioGroupedButton(title='',
+                                                    items=["Default", "Custom"])
+
+        text = (
+            '<p style=\"line-height: 40%;\"> <strong>Default:</strong> Uses the rank based consensus approach (Borda) with 12</p>'
+            '<p style=\"line-height: 40%;\">orhtogonality metrics grouped into complementary features.</p>' \
+            '<p style=\"line-height: 40%;\"><strong>Custom:</strong> Select the orthogonality metrics and aggregation method</p>' \
+            '<p>(mean, median) for the evaluation.</p>')
+
+        info_panel = InfoPanel(text)
 
         self.use_mean = QRadioButton("Metric Mean")
         self.use_mean.setObjectName('Mean')
         self.use_mean.setChecked(True)
-        self.use_median = QRadioButton("Metric  Median")
-        self.use_median.setObjectName('Mean')
+        self.use_median = QRadioButton("Metric Median")
+        self.use_median.setObjectName('Median')
 
         self.mean_median_button_group = QButtonGroup()
         self.mean_median_button_group.addButton(self.use_mean)
@@ -470,14 +491,84 @@ class ResultsPage(QFrame):
         compute_customized_layout.addWidget(self.use_median)
         # compute_customized_layout.addWidget(self.compute_score_btn)
 
-        orthogonality_score_layout.addWidget(self.use_suggested_btn)
-        orthogonality_score_layout.addWidget(self.use_computed_btn)
+        orthogonality_score_layout.addWidget(choose_criteria_title_label)
+        orthogonality_score_layout.addWidget(self.orthogonality_assement_mode_button)
+        orthogonality_score_layout.addWidget(info_panel)
         orthogonality_score_layout.addWidget(self.compute_customized_frame)
-        orthogonality_score_layout.addWidget(self.compute_score_btn)
 
         orthogonality_score_group.setLayout(orthogonality_score_layout)
 
         return orthogonality_score_group
+
+    def _create_final_consensus_score_group(self) -> QGroupBox:
+        """Create orthogonality score calculation group.
+
+        Returns:
+            QGroupBox: Group box with metric selection and compute button.
+        """
+        final_consensus_score_group = QGroupBox("Final Consensus Score")
+        final_consensus_score_group.setStyleSheet(self._get_group_stylesheet())
+
+        SectionHelpButton.for_group(
+            final_consensus_score_group,
+            title="Final Orthogonality assessment",
+            markdown_path="markdown/include_in_consensus_score.md",  # intentionally missing
+        )
+
+        final_consensus_score_layout = QVBoxLayout()
+        # final_consensus_score_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.compute_score_btn = QPushButton("Compute Score")
+
+        include_in_score_label = QLabel("Include in final score:")
+
+
+        text = (
+            '<p style=\"line-height: 40%;\"> Combine the selected analytical criteria into a final consensus score,</p>'
+            '<p>after normalizing the using a 0-1 transformation.</p>')
+
+        info_panel = InfoPanel(text)
+
+        self.use_orthogonality = QRadioButton("Orthogonality")
+        # self.use_orthogonality.setDisabled(True)
+        self.use_orthogonality.setObjectName('orthogonality')
+        self.use_orthogonality.setChecked(True)
+        self.use_orthogonality.setDisabled(True)
+        self.use_elution_doamin = QRadioButton("Elution Domain")
+        self.use_elution_doamin.setChecked(True)
+        self.use_elution_doamin.setObjectName('elution_domain')
+        self.use_peak_capacity = QRadioButton("Peak Capacity")
+        self.use_peak_capacity.setChecked(True)
+        self.use_peak_capacity.setObjectName('peak_capacity')
+
+
+        hlayout = QHBoxLayout()
+        frame = QFrame(self)
+        frame.setStyleSheet("""
+                background-color: white;
+                border-radius: 12px;
+                """)
+        frame.setLayout(hlayout)
+        # hlayout.setContentsMargins(0, 0, 0, 0)
+        hlayout.addWidget(self.use_orthogonality)
+        hlayout.addWidget(self.use_elution_doamin)
+        hlayout.addWidget(self.use_peak_capacity)
+
+
+        self.use_in_score_group = QButtonGroup()
+        self.use_in_score_group.setExclusive(False)
+        # self.use_in_score_group.addButton(self.use_orthogonality)
+        self.use_in_score_group.addButton(self.use_elution_doamin)
+        self.use_in_score_group.addButton(self.use_peak_capacity)
+
+        final_consensus_score_layout.addWidget(include_in_score_label)
+        final_consensus_score_layout.addWidget(frame)
+        final_consensus_score_layout.addWidget(info_panel)
+        final_consensus_score_layout.addWidget(self.compute_score_btn)
+
+        final_consensus_score_group.setLayout(final_consensus_score_layout)
+
+        return final_consensus_score_group
 
 
     def _create_visualization_settings_group(self) -> QGroupBox:
@@ -662,7 +753,7 @@ class ResultsPage(QFrame):
 
         self.styled_table.add_title_bar_info_button(markdown_path="markdown/evaluation_results_table.md")
         self.styled_table.add_sheet(sheet_name='Orthogonality',
-                                    value_format={3:".1f",4:".2f"})
+                                    value_format= {3:".1f",4:".2f",5:".2f",6:".2f"} if edition.is_internal_edition() else {3:".1f",4:".2f"})
         self.styled_table.add_sheet(value_format=".2f",
                                     color_config=COLOR_CONFIG_TABLE_FEASIBILITY,
                                     bold_columns=[3,4,6],
@@ -697,22 +788,25 @@ class ResultsPage(QFrame):
 
         if edition.is_internal_edition():
 
-            self.orthogonality_table.add_help_button(column=3,title="Coverage Score",markdown_path="markdown/coverage_score.md")
-            self.orthogonality_table.add_help_button(column=4,title="Distribution Score",markdown_path="markdown/distribution_score.md")
-            self.orthogonality_table.add_help_button(column=5,title="Orthogonality Utility",markdown_path="markdown/orthogonality_utility.md")
-            self.orthogonality_table.add_help_button(column=6,title="Metric Group Agreement",markdown_path="markdown/metric_group_agreement.md")
+            self.orthogonality_table.add_help_button(column=3, title="Orthogonality Rank",markdown_path="markdown/orthogonality_rank.md")
+            self.orthogonality_table.add_help_button(column=4,title="Coverage Score",markdown_path="markdown/coverage_score.md")
+            self.orthogonality_table.add_help_button(column=5,title="Distribution Score",markdown_path="markdown/distribution_score.md")
+            self.orthogonality_table.add_help_button(column=6,title="Orthogonality Utility",markdown_path="markdown/orthogonality_utility.md")
+            self.orthogonality_table.add_help_button(column=7,title="Metric Group Agreement",markdown_path="markdown/metric_group_agreement.md")
             # self.orthogonality_table.add_help_button(column=7,title="Outlier Flag",markdown_path="markdown/outlier_flag.md")
             self.orthogonality_table.set_header_label(
                 [
                     "Combination #",
                     "2D Combination",
                     "Chromatographic Mode",
+                    "Orthogonality Rank",
                     "Coverage Score",
                     "Distribution Score",
                     "Orthogonality Utility",
                     "Metric Group Agreement"
                 ])
         else:
+            self.orthogonality_table.add_help_button(column=3,title="Orthogonality Rank",markdown_path="markdown/orthogonality_rank.md")
             self.orthogonality_table.add_help_button(column=4,title="Orthogonality Utility",markdown_path="markdown/orthogonality_utility.md")
             self.orthogonality_table.add_help_button(column=5,title="Metric Agreement",markdown_path="markdown/metric_group_agreement.md")
             # self.orthogonality_table.add_help_button(column=7,title="Outlier Flag",markdown_path="markdown/outlier_flag.md")
@@ -897,7 +991,7 @@ class ResultsPage(QFrame):
                 padding: 0px;
                 margin-top: -8px;
             }}
-            QLabel {{
+            QGroupBox > QLabel {{
                 background-color: transparent;
                 color: #2C3E50;
                 font-family: "Segoe UI";
@@ -1013,10 +1107,7 @@ class ResultsPage(QFrame):
         """
         computed_score_dic = {'metric_list':self.om_list.get_checked_items(),
                               'aggregation_method':self.mean_median_button_group.checkedButton().objectName(),
-                              'score_used': self.radio_button_group.checkedButton().objectName()
-
-
-        }
+                              'score_used': self.orthogonality_assement_mode_button.currentText()}
 
         self.model.set_computed_score_dict(computed_score_dic)
 
@@ -1228,16 +1319,18 @@ class ResultsPage(QFrame):
         penalty = self.on_off_button.currentText()
         show_threshold = penalty == 'On'
 
-        group_box = self.threshold_widget.parentWidget()
-        group_box.setUpdatesEnabled(False)
-        self.threshold_widget.setVisible(show_threshold)
-        group_box.setUpdatesEnabled(True)
-
         self.model.set_performance_penalty(penalty)
+
+    def set_use_criteria(self):
+        """Set performance penalty."""
+
+        criteria = [button.objectName() for button in self.use_in_score_group.buttons() if button.isChecked()]
+
+
+        self.model.set_use_criteria(criteria)
 
     def apply_performance_penalty(self):
         """Apply performance penalty."""
-        self.model.compute_final_results()
         self.progress_overlay.setGeometry(self.rect())
         self.progress_overlay.raise_()
         self.progress_overlay.show()
@@ -1294,15 +1387,10 @@ class ResultsPage(QFrame):
             - Updates table display
         """
 
-        if self.use_computed_btn.isChecked():
+        if self.orthogonality_assement_mode_button.currentText() in 'Custom':
             self.compute_customized_frame.setVisible(True)
         else:
             self.compute_customized_frame.setVisible(False)
-
-        flag = self.use_suggested_btn.isChecked()
-        self.model.suggested_om_score_flag(flag)
-        # self.model.update_table_results()
-        # self.update_results_table()
 
     def update_results_table_view(self) -> None:
         """Update the results table with latest data.
@@ -1432,3 +1520,9 @@ class ResultsPage(QFrame):
 
         self.fig.canvas.draw()
         self.fig.canvas.flush_events()
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = ResultsPage()
+    window.show()
+    sys.exit(app.exec())
